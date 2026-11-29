@@ -1,5 +1,14 @@
 # Release Notes
 
+## 1.8.4 — Dutch / Can-I rules
+
+Dutch / Can-I is the main new gameplay feature of the 1.8 series. Select
+`ruleset="dutch"` or use `DutchGame`. The referee announces the first legal
+pawn capture opportunity once. Either player may ask Can-I? on later turns
+and try any move after either answer. A pawn capture following a positive
+answer is announced “with Can-I”. Schema 10 preserves the enquiry state and
+public announcements when resuming games and reads schemas 3 through 9.
+
 ## 1.8.3 — Pawn move suggestions
 
 Pawn diagonals now follow each ruleset's public pawn hints, including when a

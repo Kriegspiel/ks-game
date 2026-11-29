@@ -4,11 +4,12 @@ __author__ = "Alexander Filatov"
 
 __email__ = "alexander@kriegspiel.org"
 
-__version__ = "1.8.3"
+__version__ = "1.8.4"
 
 from kriegspiel.berkeley import BerkeleyGame
 from kriegspiel.cincinnati import CincinnatiGame
 from kriegspiel.crazykrieg import CrazyKriegGame
+from kriegspiel.dutch import DutchGame
 from kriegspiel.english import EnglishGame
 from kriegspiel.game import KriegspielGame
 from kriegspiel.move import CapturedPieceAnnouncement
@@ -33,6 +34,7 @@ __all__ = [
     "CincinnatiGame",
     "CapturedPieceAnnouncement",
     "CrazyKriegGame",
+    "DutchGame",
     "EnglishGame",
     "KriegspielAnswer",
     "KriegspielGame",

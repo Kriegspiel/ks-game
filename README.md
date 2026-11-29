@@ -10,10 +10,11 @@ Current scope:
 - Berkeley Kriegspiel
 - Berkeley + Any
 - Cincinnati
-- CrazyKrieg
 - English
 - RAND
 - Wild 16
+- Dutch / Can-I
+- CrazyKrieg
 
 The package models the referee, not a UI. You interact with it by asking questions as `KriegspielMove` objects and reading `KriegspielAnswer` results.
 
@@ -52,16 +53,19 @@ loaded = KriegspielGame.load_game("game.json")
 still use `BerkeleyGame` explicitly as a compatibility wrapper, or pick a ruleset
 with `ruleset=...`.
 
-Cincinnati, CrazyKrieg, English, RAND, and Wild 16 also have their own convenience entrypoints:
+Cincinnati, CrazyKrieg, Dutch, English, RAND, and Wild 16 also have their own convenience entrypoints:
 
 ```python
-from kriegspiel import CincinnatiGame, CrazyKriegGame, EnglishGame, RandGame, Wild16Game
+from kriegspiel import CincinnatiGame, CrazyKriegGame, DutchGame, EnglishGame, RandGame, Wild16Game
 
 cincinnati = CincinnatiGame()
 print(cincinnati.current_turn_has_pawn_capture)
 
 crazykrieg = CrazyKriegGame()
 print(crazykrieg.public_reserve_summary)
+
+dutch = DutchGame()
+print(dutch.can_i_state.value)
 
 english = EnglishGame()
 print(english.any_rule)
@@ -79,6 +83,7 @@ print(wild16.current_turn_pawn_tries)
 - `BerkeleyGame`: backward-compatible Berkeley-named wrapper over `KriegspielGame`
 - `CincinnatiGame`: Cincinnati convenience entrypoint with public `NONSENSE` and binary pawn-capture announcements
 - `CrazyKriegGame`: Crazyhouse Kriegspiel entrypoint with public reserves, hidden drops, and exact reserve-identity capture announcements
+- `DutchGame`: Dutch / Can-I referee with one automatic public pawn notice, optional enquiries on later turns, and conditional “with Can-I” captures
 - `EnglishGame`: English convenience entrypoint with public illegal attempts and one-try `ASK_ANY` handling
 - `RandGame`: RAND convenience entrypoint with public rebuffs, pawn-try source-square announcements, typed captures, and promotion notices
 - `Wild16Game`: Wild 16 convenience entrypoint over the shared hidden-board engine
