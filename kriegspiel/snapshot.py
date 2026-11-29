@@ -75,6 +75,7 @@ class KriegspielGameSnapshot:
     possible_to_ask: Optional[Tuple[KriegspielMove, ...]]
     white_scoresheet: ScoresheetSnapshot
     black_scoresheet: ScoresheetSnapshot
+    can_i_state: str | None = None
 
 
 # Backward-compatible alias for older Berkeley-named APIs.

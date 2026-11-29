@@ -313,6 +313,14 @@ class KriegspielAnswer(object):
         self._promotion_announced = False
         self._dropped_piece_announcement = None
         self._en_passant_announced = False
+        self._with_can_i = kwargs.get("with_can_i", False)
+        if not isinstance(self._with_can_i, bool) or (self._with_can_i and main_announcement != MainAnnouncement.CAPTURE_DONE):
+            raise ValueError("with_can_i requires a capture and a boolean flag")
+        self._can_i_notice = kwargs.get("can_i_notice")
+        if self._can_i_notice is not None and (
+            self._can_i_notice not in ("white", "black") or main_announcement not in MOVE_DONE
+        ):
+            raise ValueError("can_i_notice requires a completed move and the next player's color")
 
         if main_announcement == MainAnnouncement.CAPTURE_DONE:
             # Validation, that when capture is done, then valid square should
@@ -517,6 +525,16 @@ class KriegspielAnswer(object):
         return self._promotion_announced
 
     @property
+    def with_can_i(self):
+        """Whether the capturing pawn was covered by a positive Can-I this turn."""
+        return self._with_can_i
+
+    @property
+    def can_i_notice(self):
+        """Color receiving the first automatic Dutch pawn-capture notice, if any."""
+        return self._can_i_notice
+
+    @property
     def en_passant_announced(self):
         """
         Get whether the answer publicly announces an en passant capture.
@@ -585,6 +603,10 @@ class KriegspielAnswer(object):
             main_data.append(f"next_turn_pawn_try_squares={square_names}")
         if self._promotion_announced:
             main_data.append("promotion_announced=True")
+        if self._with_can_i:
+            main_data.append("with_can_i=True")
+        if self._can_i_notice:
+            main_data.append(f"can_i_notice={self._can_i_notice}")
         if self._en_passant_announced:
             main_data.append("en_passant_announced=True")
 
@@ -605,6 +627,8 @@ class KriegspielAnswer(object):
             self._next_turn_pawn_try_squares,
             self._promotion_announced,
             self._en_passant_announced,
+            self._with_can_i,
+            self._can_i_notice,
             self._dropped_piece_announcement,
             self._check_1,
             self._check_2,
@@ -621,6 +645,8 @@ class KriegspielAnswer(object):
             self._next_turn_pawn_try_squares or (),
             int(self._promotion_announced),
             int(self._en_passant_announced),
+            int(self._with_can_i),
+            self._can_i_notice or "",
             self._dropped_piece_announcement.value if self._dropped_piece_announcement is not None else -1,
             self._check_1.value if self._check_1 is not None else -1,
             self._check_2.value if self._check_2 is not None else -1,

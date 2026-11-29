@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
 import chess
 import chess.variant
@@ -18,9 +19,20 @@ RULESET_BERKELEY = "berkeley"
 RULESET_BERKELEY_ANY = "berkeley_any"
 RULESET_CINCINNATI = "cincinnati"
 RULESET_CRAZYKRIEG = "crazykrieg"
+RULESET_DUTCH = "dutch"
 RULESET_ENGLISH = "english"
 RULESET_RAND = "rand"
 RULESET_WILD16 = "wild16"
+
+
+class CanIState(str, Enum):
+    """The public Dutch enquiry state for the player whose turn it is."""
+
+    LOCKED = "locked"
+    AUTOMATIC = "automatic"
+    AVAILABLE = "available"
+    YES = "yes"
+    NO = "no"
 
 
 @dataclass(frozen=True)
@@ -57,8 +69,8 @@ class BerkeleyRulesetPolicy:
     def board_from_fen(self, fen: str):
         return self.board_type(fen)
 
-    def add_special_questions(self, possibilities: set[KSMove]) -> None:
-        if self.allow_ask_any:
+    def add_special_questions(self, possibilities: set[KSMove], game) -> None:
+        if self.allow_ask_any and game.can_i_state in (None, CanIState.AVAILABLE):
             possibilities.add(KSMove(QA.ASK_ANY))
 
     def pawn_capture_attempts_for_prompt(self, game) -> set[KSMove]:
@@ -87,6 +99,10 @@ class BerkeleyRulesetPolicy:
             return None
         if not self.allow_ask_any:
             return KSAnswer(MA.IMPOSSIBLE_TO_ASK)
+        if self.identifier == RULESET_DUTCH:
+            has_capture = game._has_any_pawn_captures()
+            game._can_i_state = CanIState.YES if has_capture else CanIState.NO
+            return KSAnswer(MA.HAS_ANY if has_capture else MA.NO_ANY)
         if game._has_any_pawn_captures():
             game._must_use_pawns = True
             return KSAnswer(MA.HAS_ANY)
@@ -97,6 +113,10 @@ class BerkeleyRulesetPolicy:
             game._must_use_pawns = False
             game._generate_possible_to_ask_list()
             game._discard_possible_to_ask(KSMove(QA.ASK_ANY))
+            return
+        if self.identifier == RULESET_DUTCH:
+            if answer.main_announcement in (MA.HAS_ANY, MA.NO_ANY):
+                game._discard_possible_to_ask(KSMove(QA.ASK_ANY))
             return
         if not self.allow_ask_any:
             return
@@ -190,7 +210,7 @@ def resolve_ruleset_policy(*, ruleset: str | None = None, any_rule: bool | None 
         allow_ask_any = True if any_rule is None else any_rule
         ruleset = RULESET_BERKELEY_ANY if allow_ask_any else RULESET_BERKELEY
     elif any_rule is not None:
-        expected_any_rule = ruleset in {RULESET_BERKELEY_ANY, RULESET_CRAZYKRIEG, RULESET_ENGLISH}
+        expected_any_rule = ruleset in {RULESET_BERKELEY_ANY, RULESET_CRAZYKRIEG, RULESET_DUTCH, RULESET_ENGLISH}
         if expected_any_rule != any_rule:
             raise ValueError(
                 f"ruleset {ruleset!r} conflicts with any_rule={any_rule!r}"
@@ -273,7 +293,7 @@ def resolve_ruleset_policy(*, ruleset: str | None = None, any_rule: bool | None 
             announce_en_passant=False,
             material_summary_from_board=True,
         )
-    if ruleset == RULESET_ENGLISH:
+    if ruleset in (RULESET_ENGLISH, RULESET_DUTCH):
         return BerkeleyRulesetPolicy(
             identifier=ruleset,
             allow_ask_any=True,
@@ -285,12 +305,12 @@ def resolve_ruleset_policy(*, ruleset: str | None = None, any_rule: bool | None 
             announce_next_turn_pawn_tries=False,
             announce_next_turn_has_pawn_capture=False,
             announce_next_turn_pawn_try_squares=False,
-            release_ask_any_after_failed_pawn_try=True,
+            release_ask_any_after_failed_pawn_try=ruleset == RULESET_ENGLISH,
             stalemate_loses=False,
             board_type=chess.Board,
             exact_capture_announcements=False,
             announce_drops=False,
-            announce_en_passant=True,
+            announce_en_passant=ruleset == RULESET_ENGLISH,
         )
     if ruleset == RULESET_RAND:
         return BerkeleyRulesetPolicy(

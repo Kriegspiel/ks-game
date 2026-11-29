@@ -8,7 +8,7 @@ Kriegspiel game components using JSON format with custom encoders/decoders.
 
 JSON Schema Structure:
 {
-  "schema_version": 9,
+  "schema_version": 10,
   "library_version": "1.7.3",
   "game_type": "BerkeleyGame",
   "game_state": {
@@ -84,7 +84,8 @@ PREVIOUS_SERIALIZATION_SCHEMA_VERSION = 5
 CINCINNATI_SERIALIZATION_SCHEMA_VERSION = 6
 RAND_SERIALIZATION_SCHEMA_VERSION = 7
 CRAZYKRIEG_SERIALIZATION_SCHEMA_VERSION = 8
-SERIALIZATION_SCHEMA_VERSION = 9
+ENGLISH_SERIALIZATION_SCHEMA_VERSION = 9
+SERIALIZATION_SCHEMA_VERSION = 10
 
 
 class SerializationError(Exception):
@@ -231,6 +232,10 @@ def serialize_kriegspiel_answer(answer: KriegspielAnswer) -> Dict[str, Any]:
     }
     if answer.promotion_announced:
         result["promotion_announced"] = True
+    if answer.with_can_i:
+        result["with_can_i"] = True
+    if answer.can_i_notice is not None:
+        result["can_i_notice"] = answer.can_i_notice
     if answer.en_passant_announced:
         result["en_passant_announced"] = True
     if answer.dropped_piece_announcement is not None:
@@ -268,6 +273,9 @@ def deserialize_kriegspiel_answer(data: Dict[str, Any]) -> KriegspielAnswer:
             kwargs["next_turn_pawn_try_squares"] = data["next_turn_pawn_try_squares"]
         if data.get("promotion_announced") is not None:
             kwargs["promotion_announced"] = data["promotion_announced"]
+        for field in ("with_can_i", "can_i_notice"):
+            if data.get(field) is not None:
+                kwargs[field] = data[field]
         if data.get("en_passant_announced") is not None:
             kwargs["en_passant_announced"] = data["en_passant_announced"]
         
@@ -346,6 +354,7 @@ def serialize_berkeley_game(game) -> Dict[str, Any]:
             "board_fen": snapshot.board_fen,
             "move_stack": list(snapshot.move_stack),
             "must_use_pawns": snapshot.must_use_pawns,
+            **({"can_i_state": snapshot.can_i_state} if snapshot.can_i_state is not None else {}),
             "game_over": snapshot.game_over,
             "possible_to_ask": serialize_possible_to_ask(list(snapshot.possible_to_ask or ())),
             "white_scoresheet": serialize_kriegspiel_scoresheet(
@@ -361,7 +370,7 @@ def serialize_berkeley_game(game) -> Dict[str, Any]:
 def deserialize_berkeley_game(data: Dict[str, Any]):
     """Deserialize dictionary to a shared KriegspielGame instance."""
     try:
-        # Check schema compatibility. Live data uses schema 3+; new writes use schema 8.
+        # Older snapshots remain readable.
         schema_version = data.get("schema_version")
         if schema_version is None:
             raise UnsupportedVersionError("Missing schema_version")
@@ -372,6 +381,7 @@ def deserialize_berkeley_game(data: Dict[str, Any]):
             CINCINNATI_SERIALIZATION_SCHEMA_VERSION,
             RAND_SERIALIZATION_SCHEMA_VERSION,
             CRAZYKRIEG_SERIALIZATION_SCHEMA_VERSION,
+            ENGLISH_SERIALIZATION_SCHEMA_VERSION,
             SERIALIZATION_SCHEMA_VERSION,
         }:
             raise UnsupportedVersionError(f"Unsupported schema_version: {schema_version}")
@@ -407,6 +417,7 @@ def deserialize_berkeley_game(data: Dict[str, Any]):
             board_fen=game_state["board_fen"],
             move_stack=tuple(move_stack),
             must_use_pawns=game_state["must_use_pawns"],
+            can_i_state=game_state.get("can_i_state"),
             game_over=game_state["game_over"],
             possible_to_ask=possible_to_ask,
             white_scoresheet=deserialize_kriegspiel_scoresheet(game_state["white_scoresheet"]).snapshot(),
