@@ -94,6 +94,12 @@ class KriegspielGame(object):
         """
         if not isinstance(move, KSMove):
             raise TypeError("move must be a KriegspielMove")
+        if (
+            self.can_i_rules_out_pawn_captures
+            and move not in self._possible_to_ask_set
+            and move in self._generate_possible_pawn_captures()
+        ):
+            return KSAnswer(MA.NONSENSE)
         # Get the main response of the referee
         result = self._ask_for(move)
         # Record the move if it was legit question.
@@ -481,10 +487,14 @@ class KriegspielGame(object):
     def restore_possible_to_ask(self, possibilities):
         """Restore saved tries, including earlier rejections on this turn."""
         saved = set(possibilities)
-        # Older engines could add these directly from the referee's en passant square.
-        ep_tries = {KSMove(QA.COMMON, move) for move in self._board.generate_pseudo_legal_ep()}
-        if saved & ep_tries:
-            saved -= ep_tries - self._ruleset.pawn_capture_attempts_for_prompt(self)
+        if self.can_i_rules_out_pawn_captures:
+            # Dutch checkpoints from 1.8.4 can still contain ruled-out diagonals.
+            saved.difference_update(self._generate_possible_pawn_captures())
+        else:
+            # Older engines could add these directly from the referee's en passant square.
+            ep_tries = {KSMove(QA.COMMON, move) for move in self._board.generate_pseudo_legal_ep()}
+            if saved & ep_tries:
+                saved -= ep_tries - self._ruleset.pawn_capture_attempts_for_prompt(self)
         self._set_possible_to_ask(saved)
 
     def _discard_possible_to_ask(self, move):
@@ -549,6 +559,11 @@ class KriegspielGame(object):
     def can_i_state(self):
         """Current Dutch enquiry state, or None for other rulesets."""
         return self._can_i_state
+
+    @property
+    def can_i_rules_out_pawn_captures(self):
+        """Whether Dutch players already know a pawn cannot capture this turn."""
+        return self._can_i_state in (CanIState.LOCKED, CanIState.NO)
 
     @property
     def any_rule(self):

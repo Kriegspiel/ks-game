@@ -4,13 +4,17 @@ import pytest
 from kriegspiel import DutchGame, KriegspielAnswer, KriegspielGame, KriegspielMove
 from kriegspiel import MainAnnouncement as MA, QuestionAnnouncement as QA, SpecialCaseAnnouncement as SCA
 from kriegspiel.rulesets import CanIState
-from kriegspiel.serialization import deserialize_berkeley_game, serialize_berkeley_game
+from kriegspiel.serialization import deserialize_berkeley_game, serialize_berkeley_game, serialize_possible_to_ask
 
 ASK = KriegspielMove(QA.ASK_ANY)
 
 
 def move(game, uci):
     return game.ask_for(KriegspielMove(QA.COMMON, chess.Move.from_uci(uci)))
+
+
+def offered(game):
+    return {option.chess_move.uci() for option in game.possible_to_ask if option.question_type == QA.COMMON}
 
 
 def first_notice():
@@ -25,6 +29,23 @@ def first_notice():
     assert ASK not in game.possible_to_ask
     assert not game.must_use_pawns
     return game
+
+
+def test_opening_excludes_pawn_captures_for_both_colors_until_the_notice():
+    game = DutchGame()
+    for blocked, advance, knight in [("e2d3", "e2e4", "g1f3"), ("d7e6", "d7d5", "g8f6")]:
+        assert blocked not in offered(game)
+        assert {advance, knight} <= offered(game)
+        before = game.snapshot()
+        assert move(game, blocked).main_announcement == MA.NONSENSE
+        assert game.snapshot() == before
+        result = move(game, advance)
+        assert result.move_done
+
+    assert result.can_i_notice == "white"
+    assert {"e4d5", "e4f5", "e4e5", "g1f3"} <= offered(game)
+    assert move(game, "e4f5").main_announcement == MA.ILLEGAL_MOVE
+    assert "e4f5" not in offered(game)
 
 
 def test_automatic_notice_and_private_coordinates_survive_reconnect(tmp_path):
@@ -66,18 +87,61 @@ def test_explicit_yes_allows_any_move_even_after_a_failed_try(uci, marked):
     assert ASK in resumed.possible_to_ask
 
 
-def test_plain_capture_and_public_no_still_allow_all_tries():
+def test_unqueried_pawn_capture_and_public_no_remove_only_pawn_captures_for_this_turn():
     game = first_notice()
     move(game, "g1f3")
     plain = move(game, "d5e4")
     assert plain.capture_at_square == chess.E4 and not plain.with_can_i
+    before = offered(game)
+    assert {"b2a3", "b2c3", "d2d3", "f3g5"} <= before
+    assert move(game, "b2c3").main_announcement == MA.ILLEGAL_MOVE
     assert game.ask_for(ASK).main_announcement == MA.NO_ANY
     assert game.snapshot().black_scoresheet.moves_opponent[-1][-1] == (QA.ASK_ANY, KriegspielAnswer(MA.NO_ANY))
     resumed = DutchGame.from_snapshot(game.snapshot())
     assert resumed.can_i_state == CanIState.NO and ASK not in resumed.possible_to_ask
-    assert move(resumed, "b2a3").main_announcement == MA.ILLEGAL_MOVE
+    pawn_squares = set(chess.square_name(square) for square in resumed._board.pieces(chess.PAWN, chess.WHITE))
+    assert offered(resumed) == {uci for uci in before if uci[:2] not in pawn_squares or uci[0] == uci[2]}
+    after_no = resumed.snapshot()
+    assert move(resumed, "b2a3").main_announcement == MA.NONSENSE
+    assert resumed.snapshot() == after_no
     assert move(resumed, "d2d3").move_done
     assert ASK in resumed.possible_to_ask
+    assert {"e4d3", "e4f3"} <= offered(resumed)
+
+
+@pytest.mark.parametrize("after_no", [False, True])
+def test_older_dutch_save_drops_ruled_out_diagonals_without_reviving_removed_tries(after_no):
+    game = DutchGame()
+    if after_no:
+        for uci in ("e2e4", "d7d5", "g1f3", "d5e4"):
+            assert move(game, uci).move_done
+        assert game.ask_for(ASK).main_announcement == MA.NO_ANY
+    saved = serialize_berkeley_game(game)
+    saved["library_version"] = "1.8.4"
+    previous = set(game.possible_to_ask)
+    previous.remove(KriegspielMove(QA.COMMON, chess.Move.from_uci("a2a3")))
+    saved["game_state"]["possible_to_ask"] = serialize_possible_to_ask(previous.union(game._generate_possible_pawn_captures()))
+    resumed = deserialize_berkeley_game(saved)
+    assert set(resumed.possible_to_ask) == previous
+    assert move(resumed, "b2a3").main_announcement == MA.NONSENSE
+
+
+def test_negative_notice_excludes_en_passant_and_all_capture_promotions_but_keeps_quiet_promotions():
+    game = DutchGame()
+    # En passant would expose the king on e1. The pawn on a7 can only advance.
+    game._board = chess.Board("4r2k/P7/8/3pP3/8/8/8/4K3 w - d6 0 2")
+    game._generate_possible_to_ask_list()
+    capture_tries = {"e5d6", *("a7b8" + piece for piece in "qrbn")}
+    quiet_promotions = {"a7a8" + piece for piece in "qrbn"}
+    assert capture_tries.isdisjoint(offered(game)) and quiet_promotions <= offered(game)
+    game._can_i_state = CanIState.AVAILABLE
+    game._generate_possible_to_ask_list()
+    assert capture_tries <= offered(game)
+    assert game.ask_for(ASK).main_announcement == MA.NO_ANY
+    assert capture_tries.isdisjoint(offered(game)) and quiet_promotions <= offered(game)
+    for uci in capture_tries:
+        assert move(game, uci).main_announcement == MA.NONSENSE
+    assert move(game, "a7a8n").move_done
 
 
 def test_unqueried_and_queried_nonpawn_capture_never_identify_capturer():
