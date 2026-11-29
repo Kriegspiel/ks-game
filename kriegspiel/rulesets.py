@@ -75,6 +75,8 @@ class BerkeleyRulesetPolicy:
 
     def pawn_capture_attempts_for_prompt(self, game) -> set[KSMove]:
         """Return hidden pawn-capture tries that belong in this prompt."""
+        if game.can_i_rules_out_pawn_captures:
+            return set()
         pawn_captures = set(game._generate_possible_pawn_captures())
         if self.announce_next_turn_has_pawn_capture:
             return pawn_captures if game._has_any_pawn_captures() else set()
@@ -114,9 +116,8 @@ class BerkeleyRulesetPolicy:
             game._generate_possible_to_ask_list()
             game._discard_possible_to_ask(KSMove(QA.ASK_ANY))
             return
-        if self.identifier == RULESET_DUTCH:
-            if answer.main_announcement in (MA.HAS_ANY, MA.NO_ANY):
-                game._discard_possible_to_ask(KSMove(QA.ASK_ANY))
+        if self.identifier == RULESET_DUTCH and answer.main_announcement == MA.HAS_ANY:
+            game._discard_possible_to_ask(KSMove(QA.ASK_ANY))
             return
         if not self.allow_ask_any:
             return

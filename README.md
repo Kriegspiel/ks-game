@@ -83,7 +83,7 @@ print(wild16.current_turn_pawn_tries)
 - `BerkeleyGame`: backward-compatible Berkeley-named wrapper over `KriegspielGame`
 - `CincinnatiGame`: Cincinnati convenience entrypoint with public `NONSENSE` and binary pawn-capture announcements
 - `CrazyKriegGame`: Crazyhouse Kriegspiel entrypoint with public reserves, hidden drops, and exact reserve-identity capture announcements
-- `DutchGame`: Dutch / Can-I referee with one automatic public pawn notice, optional enquiries on later turns, and conditional “with Can-I” captures
+- `DutchGame`: Dutch / Can-I referee with one automatic public pawn notice, optional enquiries on later turns, and conditional “with Can-I” captures. The prompt excludes pawn captures before the notice and after a “No” for that turn.
 - `EnglishGame`: English convenience entrypoint with public illegal attempts and one-try `ASK_ANY` handling
 - `RandGame`: RAND convenience entrypoint with public rebuffs, pawn-try source-square announcements, typed captures, and promotion notices
 - `Wild16Game`: Wild 16 convenience entrypoint over the shared hidden-board engine

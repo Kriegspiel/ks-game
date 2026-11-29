@@ -1,5 +1,13 @@
 # Release Notes
 
+## 1.8.5 — Dutch pawn capture attempts
+
+The Dutch referee omits pawn captures from the opening prompt until the first
+automatic notice, and for the rest of any turn on which Can-I? gets a no.
+Direct attempts during those periods return `NONSENSE` and leave both
+scoresheets untouched. Older Dutch games apply the same rule when resumed.
+On later turns, asking is optional and a yes still allows any move.
+
 ## 1.8.4 — Dutch / Can-I rules
 
 Dutch / Can-I is the main new gameplay feature of the 1.8 series. Select
